@@ -1,0 +1,54 @@
+[
+  [
+    "thug",
+    "expected 22 frames, got 20"
+  ],
+  [
+    "smuggler",
+    "expected 22 frames, got 20"
+  ],
+  [
+    "cultist",
+    "expected 22 frames, got 21"
+  ],
+  [
+    "drowned",
+    "expected 22 frames, got 21"
+  ],
+  [
+    "skeleton",
+    "expected 22 frames, got 20"
+  ],
+  [
+    "ghost-death2",
+    "possible leftover white background"
+  ],
+  [
+    "harrow-special3",
+    "very small source frame (will look soft when upscaled)"
+  ],
+  [
+    "harrow-special3",
+    "almost empty cell"
+  ],
+  [
+    "zuela-run1",
+    "very small source frame (will look soft when upscaled)"
+  ],
+  [
+    "zuela-attack2",
+    "very small source frame (will look soft when upscaled)"
+  ],
+  [
+    "zuela-special3",
+    "very small source frame (will look soft when upscaled)"
+  ],
+  [
+    "mortlock-death6",
+    "very small source frame (will look soft when upscaled)"
+  ],
+  [
+    "mortlock-death6",
+    "almost empty cell"
+  ]
+]

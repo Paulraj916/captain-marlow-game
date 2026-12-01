@@ -1,0 +1,17 @@
+{
+  "name": "captain-marlow-game",
+  "version": "1.0.0",
+  "description": "Mobile pirate platformer (Phaser 3)",
+  "main": "index.js",
+  "scripts": {
+    "start": "npx serve public",
+    "test": "python3 tests/play.py && python3 tests/bosses.py"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "phaser": "^3.90.0"
+  }
+}
