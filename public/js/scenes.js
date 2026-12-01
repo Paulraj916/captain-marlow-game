@@ -40,7 +40,29 @@
     return c;
   }
   function cover(s, key, alpha = 1) { const img = s.add.image(W() / 2, H / 2, key); const k = Math.max(W() / img.width, H / img.height); img.setScale(k).setAlpha(alpha); return img; }
-  function fadeTo(s, key, data) { s.cameras.main.fadeOut(300, 0, 0, 0); s.cameras.main.once('camerafadeoutcomplete', () => s.scene.start(key, data)); }
+  // Scene-clock + wall-clock: a paused Game scene (or a missed fade event) must not hang.
+  window.PGAfter = after;
+  function after(s, ms, fn) {
+    let done = false;
+    const go = () => {
+      if (done) return;
+      done = true;
+      try { if (!s || !s.sys || !s.sys.isActive()) return; } catch (e) { return; }
+      fn.call(s);
+    };
+    try { if (s && s.time) s.time.delayedCall(ms, go); } catch (e) {}
+    setTimeout(go, ms + 400);
+  }
+  function fadeTo(s, key, data) {
+    if (s._fadingTo) return;
+    s._fadingTo = true;
+    const cam = s.cameras.main;
+    let done = false;
+    const go = () => { if (done) return; done = true; s._fadingTo = false; s.scene.start(key, data); };
+    cam.once('camerafadeoutcomplete', go);
+    cam.fadeOut(300, 0, 0, 0);
+    after(s, 800, go);
+  }
 
   // ---------------- Boot ----------------
   class Boot extends Phaser.Scene {
@@ -203,7 +225,7 @@
       this.keys = this.input.keyboard.addKeys('LEFT,RIGHT,UP,DOWN,A,D,W,SPACE,J,K,X,C,Z,P,ESC,M');
       this.scene.launch('UI', { game: this }); this.scene.bringToTop('UI');
       Snd.music(L.music === 'boss' ? 'calm' : L.music);
-      this.lastSafe = { x: 120, y: 380 };
+      this.lastSafe = { x: 120, y: 380 }; this._pitFall = false; this._losing = false;
       cam.fadeIn(400);
       this.banner(L.name, 'Level ' + L.id + (L.final ? ' — Final' : ''));
       window.PG.scene = this;
@@ -311,7 +333,36 @@
       c.add([this.add.rectangle(0, 0, W(), 90, 0x000000, 0.5), T(this, 0, -12, a, 40, '#ffd35a'), T(this, 0, 26, b, 20, '#fff')]);
       c.setAlpha(0); this.tweens.add({ targets: c, alpha: 1, duration: 300, hold: 1600, yoyo: true, onComplete: () => c.destroy() });
     }
-    markSafe(x, bottom) { const g = this.L.ground.find(([x0, x1, y]) => x > x0 + 50 && x < x1 - 50 && Math.abs(bottom - y) < 6); if (g) this.lastSafe = { x, y: g[2] - 60 }; }
+    safeY(groundTop) { return (groundTop || 470) - 100; }
+    markSafe(x, bottom) {
+      const g = this.L.ground.find(([x0, x1, y]) => x > x0 + 40 && x < x1 - 40 && Math.abs(bottom - y) < 12);
+      if (g) this.lastSafe = { x, y: this.safeY(g[2]) };
+    }
+    safeSpawn() {
+      const pt = this.spawnPt || this.lastSafe || { x: 120, y: 380 };
+      let x = pt.x;
+      const g = this.L.ground.find(([x0, x1]) => x >= x0 + 30 && x <= x1 - 30)
+        || this.L.ground.find(([x0, x1]) => x >= x0 && x <= x1)
+        || this.L.ground[0];
+      if (!g) return { x: 120, y: 380 };
+      x = Math.max(g[0] + 40, Math.min(g[1] - 40, x));
+      return { x, y: this.safeY(g[2]) };
+    }
+    onPitFall() {
+      if (this.over || this._pitFall || this._losing) return;
+      const h = this.hero;
+      if (!h || h.dead) return;
+      this._pitFall = true;
+      h.dead = true; h.atkT = 0; h.shootT = 0; h.hurtT = 0;
+      if (h.sp.body) { h.sp.setVelocity(0, 0); h.sp.body.allowGravity = false; }
+      const cam = this.cameras.main;
+      cam.stopFollow();
+      const hold = this.lastSafe || this.spawnPt || { x: h.sp.x, y: 380 };
+      cam.pan(hold.x, 300, 220, 'Sine.easeOut');
+      Snd.play('lose');
+      if (this.fx) this.fx.burst(h.sp.x, Math.min(h.sp.y, 500), 0x66ccff);
+      after(this, 900, () => this.loseLife());
+    }
     spawnShot(owner, x, y, vx, vy, g, dmg, kind) {
       let img;
       if ((kind === 'hex' || kind === 'ghostorb') && this.textures.exists('fx')) {
@@ -371,10 +422,11 @@
       if (this.mid) this.mid.tilePositionX = cam.scrollX * 0.38;
       if (this.nears) this.nears.forEach((n) => { n.tilePositionX = cam.scrollX * 0.72; });
       this.water.tilePositionX += dt * 20;
-      // pits
-      if (!h.dead && h.sp.y > H + 40) { const hit = h.damage(20, h.sp.x); if (!h.dead) { h.sp.setPosition(this.lastSafe.x, this.lastSafe.y).setVelocity(0, 0); if (!hit) h.inv = 1; } else { h.sp.setVelocity(0, 0); h.sp.body.allowGravity = false; } }
+      // pits / off-screen fall: one life, then respawn at checkpoint or last safe ground
+      if (!this.over && !this._pitFall && !h.dead && h.sp.y > H + 40) this.onPitFall();
+      if (!this.over && h.dead && !this._losing && h.sp.y > H + 200 && !this._pitFall) { this._pitFall = true; after(this, 400, () => this.loseLife()); }
       // checkpoint
-      if (!this.flagOn && h.sp.x > this.L.checkpoint) { this.flagOn = true; this.flag.clearTint(); this.spawnPt = { x: this.L.checkpoint, y: this.surf(this.L.checkpoint) - 70 }; this.floatText(this.flag.x, this.flag.y - 60, 'Checkpoint!', '#8ff'); Snd.play('gem'); }
+      if (!this.flagOn && h.sp.x > this.L.checkpoint) { this.flagOn = true; this.flag.clearTint(); this.spawnPt = { x: this.L.checkpoint, y: this.safeY(this.surf(this.L.checkpoint)) }; this.floatText(this.flag.x, this.flag.y - 60, 'Checkpoint!', '#8ff'); Snd.play('gem'); }
       // enemies
       this.enemies.forEach((e) => e.update(dt)); this.enemies = this.enemies.filter((e) => e.sp.active);
       this.enemies.forEach((e) => { if (!e.dead && e.sp.y > H + 60) { e.dead = true; e.sp.destroy(); } });
@@ -423,9 +475,23 @@
       this.time.delayedCall(2800, () => fadeTo(this, this.L.final ? 'Victory' : 'LevelDone', { level: this.levelIndex, gold: this.gold }));
     }
     loseLife() {
-      const lives = this.registry.get('lives') - 1; this.registry.set('lives', lives);
-      if (lives <= 0) { this.over = true; fadeTo(this, 'GameOver', { level: this.levelIndex }); return; }
-      this.hero.sp.body.allowGravity = true; this.hero.respawn(this.spawnPt.x, this.spawnPt.y);
+      if (this.over || this._losing) return;
+      this._losing = true;
+      const lives = (this.registry.get('lives') ?? 3) - 1;
+      this.registry.set('lives', Math.max(0, lives));
+      if (lives <= 0) {
+        this.over = true; this._pitFall = false; this._losing = false;
+        fadeTo(this, 'GameOver', { level: this.levelIndex });
+        return;
+      }
+      const pt = this.safeSpawn();
+      const h = this.hero, cam = this.cameras.main;
+      if (h.sp.body) { h.sp.body.enable = true; h.sp.body.allowGravity = true; }
+      h.respawn(pt.x, pt.y);
+      cam.startFollow(h.sp, true, 0.18, 0.18, 0, 40);
+      cam.centerOn(pt.x, 300);
+      this._pitFall = false;
+      after(this, 80, () => { this._losing = false; });
     }
   }
 

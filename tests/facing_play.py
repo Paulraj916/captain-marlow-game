@@ -2,6 +2,7 @@
 """Verify enemy/boss facing: velocity sign matches visual facing, and they turn toward the hero."""
 import asyncio, sys, os
 from playwright.async_api import async_playwright
+from hero_and_falls import run_hero_facing, run_fall_tests
 
 URL = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8123/'
 SHOTS = '/workspace/pirate-game/screenshots/'
@@ -192,6 +193,16 @@ async def run():
                     fails.append(f"{typ} boss: did not turn toward the hero (R={right} L={left})")
 
         await ctx.close()
+
+        ctx = await b.new_context(viewport={'width': 1366, 'height': 768}, device_scale_factor=1)
+        page = await ctx.new_page()
+        page.on('pageerror', lambda e: print('PAGEERROR', e))
+        await page.goto(URL + '?level=1', wait_until='domcontentloaded')
+        await page.wait_for_function('() => window.PG && PG.scene && PG.scene.hero', timeout=20000)
+        await page.wait_for_timeout(1800)
+        fails += await run_hero_facing(page)
+        fails += await run_fall_tests(page, b, URL)
+        await ctx.close()
         await b.close()
 
     print('---- RESULTS ----')
@@ -200,7 +211,7 @@ async def run():
         for f in fails:
             print(' -', f)
         return 1
-    print('PASS all enemy types and bosses: velocity sign matches facing, and they turn toward the hero')
+    print('PASS enemies, bosses, hero states (pixel-checked), and pit-fall respawns')
     return 0
 
 if __name__ == '__main__':

@@ -4,8 +4,9 @@
   const FOOT = 0;
   function addBody(sp, tex) { window.Sprites.addBody(sp, tex); }
 
-  // Packed boss (v3) frames face RIGHT. Hero and regular-enemy atlas frames face LEFT.
-  const ART_FACES_RIGHT = { harrow: 1, zuela: 1, grimm: 1, mortlock: 1 };
+  // Packed art facing: hero + v3 bosses face RIGHT; regular enemies face LEFT.
+  // flipX is true only when the sprite must face the opposite of the atlas art.
+  const ART_FACES_RIGHT = { hero: 1, harrow: 1, zuela: 1, grimm: 1, mortlock: 1 };
   function setFlip(sp, face, tex) {
     const right = !!ART_FACES_RIGHT[tex];
     sp.flipX = right ? (face < 0) : (face > 0);
@@ -93,8 +94,11 @@
       if (this.hp <= 0) this.die();
       return true;
     }
-    die() { this.dead = true; this.sp.play('hero-death'); Snd.play('lose'); this.s.time.delayedCall(1600, () => this.s.loseLife()); }
-    respawn(x, y) { this.dead = false; this.hp = this.maxHp; this.inv = 2; this.hurtT = 0; this.sp.setPosition(x, y).setVelocity(0, 0); this.sp.play('hero-idle'); }
+    die() { if (this.dead) return; this.dead = true; this.sp.play('hero-death'); Snd.play('lose'); (window.PGAfter || ((s, ms, fn) => s.time.delayedCall(ms, fn)))(this.s, 1400, () => this.s.loseLife()); }
+    respawn(x, y) { this.dead = false; this.hp = this.maxHp; this.inv = 2; this.hurtT = 0; this.atkT = 0; this.shootT = 0; this.lock = 0;
+      if (this.sp.body) { this.sp.body.allowGravity = true; this.sp.body.enable = true; }
+      this.sp.setPosition(x, y).setVelocity(0, 0).setAlpha(1).setVisible(true);
+      this.sp.play('hero-idle'); }
   }
 
   const TYPES = {
