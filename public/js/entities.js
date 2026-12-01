@@ -4,6 +4,13 @@
   const FOOT = 0;
   function addBody(sp, tex) { window.Sprites.addBody(sp, tex); }
 
+  // Packed boss (v3) frames face RIGHT. Hero and regular-enemy atlas frames face LEFT.
+  const ART_FACES_RIGHT = { harrow: 1, zuela: 1, grimm: 1, mortlock: 1 };
+  function setFlip(sp, face, tex) {
+    const right = !!ART_FACES_RIGHT[tex];
+    sp.flipX = right ? (face < 0) : (face > 0);
+  }
+
   class Hero {
     constructor(s, x, y) {
       this.s = s; const sp = this.sp = s.physics.add.sprite(x, y, 'hero', 'idle0'); addBody(sp, 'hero');
@@ -43,22 +50,22 @@
             const fn = (frame && (frame.textureFrame || frame.frameName || frame.name)) + '';
             if (fn === 'shoot' + flash || (typeof frame.index === 'number' && frame.index === flash)) {
               this._shot = true;
-              if (!this.dead) s.spawnShot('hero', sp.x + this.face * 58, sp.y - 18, this.face * 820, 0, 0, 2, 'bullet');
+              if (!this.dead) s.spawnShot('hero', sp.x + this.face * 58, sp.y - 18, this.face * 820, 0, 0, 2, 'bullet'); s.fx.muzzle(sp.x + this.face * 52, sp.y - 18, this.face);
             }
           };
-          sp.once('animationcomplete-hero-shoot', () => { if (!this._shot && !this.dead) s.spawnShot('hero', sp.x + this.face * 58, sp.y - 18, this.face * 820, 0, 0, 2, 'bullet'); });
+          sp.once('animationcomplete-hero-shoot', () => { if (!this._shot && !this.dead) s.spawnShot('hero', sp.x + this.face * 58, sp.y - 18, this.face * 820, 0, 0, 2, 'bullet'); s.fx.muzzle(sp.x + this.face * 52, sp.y - 18, this.face); });
           sp.on('animationupdate', ev);
           s.time.delayedCall(400, () => sp.off('animationupdate', ev));
           // fallback timing if the event is missed
           s.time.delayedCall((flash + 0.4) / 15 * 1000, () => {
             if (!this._shot && !this.dead && this.shootT > 0) {
               this._shot = true;
-              s.spawnShot('hero', sp.x + this.face * 58, sp.y - 18, this.face * 820, 0, 0, 2, 'bullet');
+              s.spawnShot('hero', sp.x + this.face * 58, sp.y - 18, this.face * 820, 0, 0, 2, 'bullet'); s.fx.muzzle(sp.x + this.face * 52, sp.y - 18, this.face);
             }
           });
         } else { Snd.play('clang'); s.floatText(sp.x, sp.y - 70, 'No shot!', '#ffd'); this.shootT = 0.3; }
       }
-      sp.flipX = this.face < 0;
+      setFlip(sp, this.face, 'hero');
       // anim
       if (this.hurtT > 0) sp.play('hero-hurt', true);
       else if (this.atkT > 0) { }
@@ -107,24 +114,27 @@
       const c = this.c = TYPES[type]; this.s = s; this.type = type;
       const sp = this.sp = s.physics.add.sprite(x, y, c.tex, 'idle0'); addBody(sp, c.tex); sp.setDepth(15);
       if (c.alpha) sp.setAlpha(c.alpha); if (c.tint) sp.setTint(c.tint);
-      this.hp = c.hp; this.bounds = bounds; this.dir = Math.random() < 0.5 ? -1 : 1; this.face = -1;
+      this.hp = c.hp; this.bounds = bounds; this.dir = Math.random() < 0.5 ? -1 : 1; this.face = this.dir;
       this.cd = 0.5 + Math.random(); this.atk = null; this.hurtT = 0; this.dead = false; this.lastSwing = -1; this.pause = 0;
+      setFlip(sp, this.face, c.tex);
     }
     rect() { const b = this.sp.body; return { x: b.x, y: b.y, w: b.width, h: b.height }; }
     update(dt) {
       if (this.dead) return; const s = this.s, sp = this.sp, h = s.hero, c = this.c;
       const dx = h.sp.x - sp.x, adx = Math.abs(dx), dy = h.sp.body.bottom - sp.body.bottom;
       this.cd -= dt;
-      if (this.hurtT > 0) { this.hurtT -= dt; sp.play(c.tex + '-hurt', true); sp.setVelocityX(sp.body.velocity.x * 0.9); return; }
-      if (this.atk) { this.runAttack(dt); return; }
+      if (this.hurtT > 0) { this.hurtT -= dt; sp.play(c.tex + '-hurt', true); sp.setVelocityX(sp.body.velocity.x * 0.9); setFlip(sp, this.face, c.tex); return; }
+      if (this.atk) { this.face = Math.sign(dx) || this.face; this.runAttack(dt); setFlip(sp, this.face, c.tex); return; }
       const aware = !h.dead && adx < 400 && Math.abs(dy) < 130;
       let vx = 0;
       if (aware) {
+        // Face and close on the hero while he is in aggro; patrol only when he is far.
         this.face = Math.sign(dx) || 1;
-        const useRanged = c.ranged && adx > 140 && adx < c.rangeR && Math.abs(dy) < 70 && (!c.mix || Math.random() < 0.02);
+        const stopAt = (c.ranged && !c.mix) ? Math.max(c.range, 150) : c.range;
+        const useRanged = c.ranged && adx > 140 && adx < (c.rangeR || 400) && Math.abs(dy) < 70 && (!c.mix || Math.random() < 0.02);
         if (useRanged && this.cd <= 0) this.startAttack('ranged');
-        else if (adx < c.range && Math.abs(dy) < 55 && this.cd <= 0) this.startAttack('melee');
-        else if (adx > c.range * 0.75 && !(c.ranged && !c.mix && adx > 150)) vx = this.face * c.speed;
+        else if (adx <= c.range && Math.abs(dy) < 55 && this.cd <= 0) this.startAttack('melee');
+        else if (adx > stopAt) vx = this.face * c.speed;
       } else {
         this.pause -= dt;
         if (this.pause > 0) vx = 0; else { vx = this.dir * c.speed * 0.45; if (Math.random() < 0.004) this.pause = 1 + Math.random(); }
@@ -132,12 +142,13 @@
       }
       const [bx0, bx1] = this.bounds;
       if ((sp.x <= bx0 && vx < 0) || (sp.x >= bx1 && vx > 0)) { vx = 0; if (!aware) this.dir *= -1; }
-      sp.setVelocityX(vx); sp.flipX = this.face < 0;
+      sp.setVelocityX(vx); setFlip(sp, this.face, c.tex);
       if (!this.atk) sp.play(c.tex + (Math.abs(vx) > 5 ? '-run' : '-idle'), true);
     }
     startAttack(kind) { this.atk = { kind, t: 0, started: false, hit: false }; this.sp.setVelocityX(0); this.sp.anims.stop(); this.sp.setFrame('attack0'); }
     runAttack(dt) {
       const a = this.atk, c = this.c, sp = this.sp, s = this.s; a.t += dt; sp.setVelocityX(0);
+      this.face = Math.sign(s.hero.sp.x - sp.x) || this.face; setFlip(sp, this.face, c.tex);
       const w = c.windup;
       if (a.t < w) { sp.setTintFill && (Math.floor(a.t * 16) % 2 ? sp.setTint(0xffb0b0) : (c.tint ? sp.setTint(c.tint) : sp.clearTint())); return; }
       if (c.tint) sp.setTint(c.tint); else sp.clearTint();
@@ -192,14 +203,15 @@
     update(dt) {
       if (this.dead) return; const sp = this.sp, s = this.s, h = s.hero;
       this.inv -= dt;
-      if (!this.active || h.dead) { sp.setVelocityX(0); sp.play(this.c.tex + '-idle', true); if (h.dead) this.q = []; return; }
+      if (!this.active || h.dead) { sp.setVelocityX(0); sp.play(this.c.tex + '-idle', true); if (h.dead) this.q = []; setFlip(sp, this.face, this.c.tex); return; }
+      this.faceHero();
       if (!this.q.length) this.plan();
       const st = this.q[0];
       if (!st.begun) { st.begun = true; st.t = 0; st.start && st.start(); }
       st.t += dt; st.tick && st.tick(dt);
       if (st.t >= st.dur || (st.until && st.until())) { st.end && st.end(); this.q.shift(); }
       const [a0, a1] = this.bounds; if (sp.x < a0) sp.x = a0; if (sp.x > a1) sp.x = a1;
-      sp.flipX = this.face < 0;
+      setFlip(sp, this.face, this.c.tex);
     }
     faceHero() { this.face = Math.sign(this.s.hero.sp.x - this.sp.x) || 1; }
     dist() { return Math.abs(this.s.hero.sp.x - this.sp.x); }
@@ -242,7 +254,7 @@
       const s = this.s, sp = this.sp, f = this.face || 1;
       const tex = s.textures.exists('mortlock_ship') ? 'mortlock_ship' : null;
       const img = tex ? s.add.image(sp.x + f * 40, sp.y - 40, tex) : s.add.image(sp.x + f * 40, sp.y - 40, 'mortlock', 'special2');
-      img.setDepth(28).setScale(tex ? 0.55 : 1.15).setFlipX(f < 0).setAlpha(0.92);
+      img.setDepth(28).setScale(tex ? 0.55 : 1.15).setAlpha(0.92); setFlip(img, f, 'mortlock'); if (tex) img.setFlipX(f < 0);
       s.cameras.main.shake(250, 0.01); Snd.play('roar');
       const vx = f * 280;
       s.tweens.add({
@@ -287,6 +299,7 @@
     }
     die() {
       this.dead = true; this.q = []; this.sp.clearTint(); this.sp.setVelocity(0, 0); this.sp.play(this.c.tex + '-death'); Snd.play('roar');
+      this.s.fx.play('deathsmoke', this.sp.x, this.sp.y - 10, { scale: 1.35, depth: 28 });
       this.s.cameras.main.shake(400, 0.012); this.s.addScore(2000, this.sp.x, this.sp.y - 90); this.s.bossDefeated();
     }
   }

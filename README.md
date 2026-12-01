@@ -57,7 +57,9 @@ Debug URL params:
 - `?touch=1` forces the touch controls on a desktop.
 
 ## Art
-Characters, HUD, touch controls and story screens use painted sprite sheets (packed as texture atlases under `public/assets/atlas/`). The old procedural cut-out body rig (`public/js/rig.js`) is not loaded. Tiles, props, pickups and FX are still drawn in `gfx.js`. Music and SFX are synthesized in the browser (`audio.js`); there are no audio files.
+Characters, HUD, touch controls, story screens, **tiles, props, pickups, combat FX, and mid/near parallax** all use the painted source sheets packed under `public/assets/atlas/` and `public/assets/bg/`. Boss animation frames come from `source_art/bosses_sheet_v3.png` (the large left-side figures are also saved as `public/assets/screens/boss_full_*.webp` for reference; intro cards still use the square painted portraits). The old procedural character rig (`public/js/rig.js`) is not loaded. `gfx.js` only draws procedural water and a tiny bullet/spark fallback. Music and SFX are synthesized in the browser (`audio.js`); there are no audio files.
+
+Regular enemy and hero atlas frames face **left**; v3 boss frames face **right**. `entities.js` flips each sprite so movement and facing stay aligned (enemies chase the hero inside aggro range and only patrol when he is far away).
 
 ## Project structure
 ```
@@ -65,11 +67,13 @@ public/                  static site (this is what Render publishes)
   index.html             page shell, PWA meta, rotate-to-landscape overlay
   manifest.webmanifest   installable PWA (fullscreen, landscape)
   lib/phaser.min.js      Phaser 3.90
-  assets/atlas/          hero, enemy, boss and UI texture atlases (PNG + Phaser JSON)
+  assets/atlas/          hero, enemy, boss, tiles, items, FX and UI atlases (PNG + Phaser JSON)
   assets/screens/        title, level-complete, game-over, victory, portraits
   js/sprite_meta.js      cell sizes, feet baselines, scales, HUD fill rects
   js/sprites.js          atlas loading, animations, physics bodies
-  js/gfx.js              procedural tiles, props, pickups and FX textures
+  js/gfx.js              procedural water + tiny bullet/spark fallback
+  js/world_meta.js        tile walk lines, item sizes, FX rates, parallax floors
+  assets/bg/              mid/near parallax layers (webp)
   js/audio.js            WebAudio-synthesized SFX + music
   js/levels.js           level data (terrain, platforms, enemies, items, boss)
   js/entities.js         Hero, Enemy and Boss AI

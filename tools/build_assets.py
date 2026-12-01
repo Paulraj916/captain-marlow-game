@@ -489,7 +489,11 @@ BOSS_GROUPS = [("idle", 4), ("run", 6), ("attack", 6), ("special", 6), ("hurt", 
 
 
 def extract_bosses():
-    print("=== BOSSES v2 (white) ===")
+    from extract_bosses_v3 import extract_bosses_v3, patch_sprite_meta, TARGETS
+    print("=== BOSSES (delegating to v3 sheet) ===")
+    bosses = extract_bosses_v3()
+    return bosses
+    print("=== BOSSES v2 (white) ===")  # noqa: unreachable, kept as reference
     raw = load_rgba(SRC / "bosses_sheet_v2_white.png")
     rgb = raw[:, :, :3]
     # stricter paper key, but keep coloured glow (green hex, cyan ghost)

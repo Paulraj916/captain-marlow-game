@@ -124,8 +124,26 @@
   // ---------------- FX helper ----------------
   class FX {
     constructor(s) { this.s = s; }
-    burst(x, y, tint) { for (let i = 0; i < 7; i++) { const p = this.s.add.image(x, y, 'spark').setDepth(30).setTint(tint || 0xffffff).setBlendMode(Phaser.BlendModes.ADD); const a = Math.random() * 6.28, d = 20 + Math.random() * 30; this.s.tweens.add({ targets: p, x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, alpha: 0, scale: 0.3, duration: 260, onComplete: () => p.destroy() }); } }
-    dust(x, y) { const p = this.s.add.image(x, y - 4, 'dust').setDepth(19).setScale(0.5); this.s.tweens.add({ targets: p, scale: 1.3, alpha: 0, y: y - 14, duration: 350, onComplete: () => p.destroy() }); }
+    play(key, x, y, o = {}) {
+      if (!this.s.textures.exists('fx') || !this.s.textures.get('fx').has(key + '0')) return this.burst(x, y);
+      const sp = this.s.add.sprite(x, y, 'fx', key + '0').setDepth(o.depth || 32);
+      if (o.flipX) sp.flipX = true;
+      if (o.scale) sp.setScale(o.scale);
+      if (o.blend !== false) sp.setBlendMode(Phaser.BlendModes.ADD);
+      const anim = key + '-fx';
+      if (this.s.anims.exists(anim)) sp.play(anim);
+      if (!o.loop && this.s.anims.exists(anim)) sp.once('animationcomplete', () => sp.destroy());
+      if (!o.loop && !this.s.anims.exists(anim)) this.s.time.delayedCall(400, () => sp.destroy());
+      return sp;
+    }
+    burst(x, y, tint) {
+      if (this.s.textures.exists('fx') && this.s.textures.get('fx').has('hitspark0')) { this.play('hitspark', x, y, { scale: 0.7 }); return; }
+      for (let i = 0; i < 7; i++) { const p = this.s.add.image(x, y, 'spark').setDepth(30).setTint(tint || 0xffffff).setBlendMode(Phaser.BlendModes.ADD); const a = Math.random() * 6.28, d = 20 + Math.random() * 30; this.s.tweens.add({ targets: p, x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, alpha: 0, scale: 0.3, duration: 260, onComplete: () => p.destroy() }); }
+    }
+    gold(x, y) { this.play('goldspark', x, y, { scale: 0.75 }); }
+    slash(x, y, face) { this.play('slash', x + face * 46, y - 8, { flipX: face < 0, scale: 0.85, blend: true }); }
+    muzzle(x, y, face) { this.play('muzzle', x, y, { flipX: face < 0, scale: 0.7 }); }
+    dust(x, y) { this.play('goldspark', x, y - 6, { scale: 0.45, blend: true }); }
   }
 
   // ---------------- Game ----------------
@@ -137,27 +155,25 @@
       this.score0 = this.registry.get('score') || 0; this.registry.set('levelScore0', this.score0); this.gold = 0; this.over = false;
       this.physics.world.setBounds(0, -200, L.width, H + 400); this.physics.world.setBoundsCollision(true, true, false, false);
       this.physics.world.gravity.y = 1500;
-      // parallax
+      // parallax: painted far (existing bg), mid, and near (only over ground)
       this.bg = this.add.tileSprite(0, 0, W(), H, L.bg).setOrigin(0).setScrollFactor(0).setDepth(-10);
       this.bg.tileScaleX = this.bg.tileScaleY = H / 576;
-      this.mid = this.add.tileSprite(0, 0, W(), H, 'mid_' + th).setOrigin(0).setScrollFactor(0).setDepth(-5).setAlpha(0.8);
+      const pm = (window.WORLD_META && WORLD_META.parallax && WORLD_META.parallax['mid_' + th]) || { h: 247, floor: 246 };
+      this.mid = this.add.tileSprite(0, 0, W(), pm.h, 'mid_' + th).setOrigin(0, 1).setScrollFactor(0).setDepth(-5);
+      this.mid.y = 452;
+      this.nears = [];
       this.water = this.add.tileSprite(0, 490, L.width, 70, 'w_' + th).setOrigin(0).setDepth(1);
-      // ground
+      // painted ground / platforms
       this.solids = []; this.plats = [];
-      L.ground.forEach(([x0, x1, y]) => {
-        this.add.tileSprite(x0, y, x1 - x0, H - y + 10, 'g_' + th).setOrigin(0).setDepth(3);
-        this.add.tileSprite(x0, y - 4, x1 - x0, 18, 'gt_' + th).setOrigin(0).setDepth(4);
-        const z = this.add.zone(x0 + (x1 - x0) / 2, y + 200, x1 - x0, 400); this.physics.add.existing(z, true); this.solids.push(z);
-      });
-      L.plats.forEach(([x, y, w]) => {
-        this.add.tileSprite(x, y, w, 22, 'pl_' + th).setOrigin(0).setDepth(4);
-        const z = this.add.zone(x + w / 2, y + 8, w, 16); this.physics.add.existing(z, true);
-        z.body.checkCollision.down = false; z.body.checkCollision.left = false; z.body.checkCollision.right = false; this.plats.push(z);
-      });
+      this.tileM = (window.WORLD_META && WORLD_META.tiles && WORLD_META.tiles.themes && WORLD_META.tiles.themes[th]) || { walkY: 80, midW: 200, leftW: 160, rightW: 160, groundH: 190, fillH: 40, platW: 160, platH: 70, platWalkY: 8 };
+      L.ground.forEach(([x0, x1, y]) => this.paintGround(th, x0, x1, y));
+      L.plats.forEach(([x, y, w]) => this.paintPlat(th, x, y, w));
       this.decorate(L);
       // checkpoint
+      this.items = this.items || [];
       this.spawnPt = { x: 120, y: 380 };
-      this.flag = this.add.image(L.checkpoint, this.surf(L.checkpoint) - 45, 'flag').setDepth(5).setTint(0x888888); this.flagOn = false;
+      this.flag = this.makeItemSprite('flag', L.checkpoint, this.surf(L.checkpoint)).setDepth(5).setTint(0x888888);
+      this.flagOn = false;
       // hero
       this.hero = new Ent.Hero(this, 120, 380);
       this.physics.add.collider(this.hero.sp, this.solids); this.physics.add.collider(this.hero.sp, this.plats);
@@ -170,13 +186,16 @@
       this.physics.add.collider(this.boss.sp, this.solids); this.boss.sp.flipX = true; this.boss.face = -1;
       this.arenaWall = this.add.zone(a0 - 10, 200, 20, 800); this.physics.add.existing(this.arenaWall, true); this.arenaWall.body.enable = false;
       this.physics.add.collider(this.hero.sp, this.arenaWall);
-      this.add.tileSprite(a0 - 30, 0, 24, H, 'post').setOrigin(0).setDepth(2).setAlpha(0.0001); // marker
       // items
       this.items = [];
-      L.plats.forEach(([x, y, w]) => { for (let i = 16; i < w - 8; i += 32) this.addItem('coin', x + i, y - 26); });
-      L.ground.forEach(([x0, x1, y], gi) => { if (gi === 0) return; for (let i = 0; i < 5; i++) this.addItem('coin', x0 + 80 + i * 34, y - 40 - Math.sin(i / 4 * Math.PI) * 50); });
+      L.plats.forEach(([x, y, w]) => { for (let i = 16; i < w - 8; i += 36) this.addItem('coin', x + i, y - 22); });
+      L.ground.forEach(([x0, x1, y], gi) => { if (gi === 0) return; for (let i = 0; i < 5; i++) this.addItem(i === 2 ? 'coins' : 'coin', x0 + 80 + i * 36, y - 28 - Math.sin(i / 4 * Math.PI) * 40); });
       L.items.forEach(([k, x, y]) => this.addItem(k, x, y));
-      this.barrels = L.barrels.map((x) => { const y = this.surf(x); return { img: this.add.image(x, y - 22, 'barrel').setDepth(14), hp: 1, x, y }; });
+      this.barrels = L.barrels.map((x) => {
+        const y = this.surf(x);
+        const img = this.makeItemSprite('barrel', x, y).setDepth(14);
+        return { img, hp: 1, x, y };
+      });
       this.shots = [];
       // camera
       const cam = this.cameras.main; cam.setBounds(0, 0, L.width, H); cam.startFollow(this.hero.sp, true, 0.12, 0.12, 0, 40); cam.setDeadzone(80, 60);
@@ -190,10 +209,83 @@
       window.PG.scene = this;
       this.events.once('shutdown', () => { this.scene.stop('UI'); });
     }
+    paintGround(th, x0, x1, y) {
+      const M = this.tileM, tex = 'tiles';
+      const has = (f) => this.textures.exists(tex) && this.textures.get(tex).has(f);
+      const wy = M.walkY || 80, gH = M.groundH || 190;
+      const leftW = M.leftW || 160, rightW = M.rightW || 160;
+      if (has(th + '-fill')) {
+        const fillH = M.fillH || 40;
+        const bodyBottom = y + (gH - wy);
+        if (bodyBottom < H + 16) {
+          const fh = Math.max(8, H + 16 - bodyBottom);
+          this.add.tileSprite(x0, bodyBottom - 2, x1 - x0, fh, tex, th + '-fill').setOrigin(0, 0).setDepth(3);
+        }
+      }
+      if (has(th + '-left')) {
+        this.add.image(x0, y, tex, th + '-left').setOrigin(0, wy / gH).setDepth(4);
+      }
+      const midX = x0 + leftW, midW = Math.max(0, x1 - x0 - leftW - rightW);
+      if (midW > 0 && has(th + '-mid')) {
+        this.add.tileSprite(midX, y, midW, gH, tex, th + '-mid').setOrigin(0, wy / gH).setDepth(4);
+      }
+      if (has(th + '-right')) {
+        this.add.image(x1, y, tex, th + '-right').setOrigin(1, wy / gH).setDepth(4);
+      }
+      const z = this.add.zone(x0 + (x1 - x0) / 2, y + 200, x1 - x0, 400);
+      this.physics.add.existing(z, true); this.solids.push(z);
+      // near parallax only over this ground span, floor-aligned
+      const nm = (window.WORLD_META && WORLD_META.parallax && WORLD_META.parallax['near_' + th]);
+      if (nm && this.textures.exists('near_' + th) && (x1 - x0) > 180) {
+        const ns = this.add.tileSprite(x0, y, x1 - x0, nm.h, 'near_' + th).setOrigin(0, (nm.floor || nm.h) / nm.h).setDepth(2).setAlpha(0.95);
+        this.nears.push(ns);
+      }
+    }
+    paintPlat(th, x, y, w) {
+      const M = this.tileM, tex = 'tiles', frame = th + '-plat';
+      if (this.textures.exists(tex) && this.textures.get(tex).has(frame)) {
+        const pH = M.platH || 70, pwy = M.platWalkY || 8;
+        this.add.tileSprite(x, y, w, pH, tex, frame).setOrigin(0, pwy / pH).setDepth(5);
+      }
+      const z = this.add.zone(x + w / 2, y + 8, w, 16); this.physics.add.existing(z, true);
+      z.body.checkCollision.down = false; z.body.checkCollision.left = false; z.body.checkCollision.right = false; this.plats.push(z);
+    }
     decorate(L) {
       const th = L.theme, rnd = new Phaser.Math.RandomDataGenerator([L.name]);
-      const props = { port: ['lamp', 'crate', 'post', 'palm'], jungle: ['palm', 'torch', 'totem', 'palm'], cove: ['rock', 'treasure', 'torch', 'rock'], ghost: ['glamp', 'crate', 'post', 'glamp'] }[th];
-      L.ground.forEach(([x0, x1, y]) => { for (let x = x0 + 60; x < x1 - 40; x += 180 + rnd.between(0, 160)) { const k = rnd.pick(props); this.add.image(x, y + 2, k).setOrigin(0.5, 1).setDepth(2).setScale(k === 'palm' ? 1.1 : 1).setFlipX(rnd.frac() < 0.5); } });
+      const props = {
+        port: ['crate', 'crate2', 'barrel-prop', 'sack', 'rope', 'anchor', 'chest-prop', 'torch', 'net', 'ladder'],
+        jungle: ['stone', 'stone-face', 'vines', 'torch', 'skull-rocks', 'rocks', 'arch', 'arch2', 'sack', 'jungle-ruin-statue', 'jungle-ruin-arch'],
+        cove: ['rocks', 'skull-rocks', 'torch', 'chest-prop', 'barrel-prop', 'anchor', 'cove-gold-chest'],
+        ghost: ['crate', 'barrel-prop', 'rope', 'net', 'ladder', 'anchor', 'torch', 'chest-prop'],
+      }[th] || ['crate'];
+      const tex = 'tiles';
+      if (!this.textures.exists(tex)) return;
+      L.ground.forEach(([x0, x1, y]) => {
+        for (let x = x0 + 90; x < x1 - 70; x += 200 + rnd.between(0, 180)) {
+          const k = rnd.pick(props);
+          if (!this.textures.get(tex).has(k)) continue;
+          const img = this.add.image(x, y + 2, tex, k).setOrigin(0.5, 1).setDepth(6).setFlipX(rnd.frac() < 0.5);
+          const targetH = (k.indexOf('ruin') >= 0 || k === 'vines' || k.indexOf('arch') >= 0) ? 110 : 64;
+          img.setScale(Math.min(0.85, targetH / img.height));
+        }
+      });
+    }
+    itemFrame(kind) {
+      const gems = ['ruby', 'emerald', 'sapphire'];
+      const gi = (this.items && this.items.length) || 0;
+      const map = { coin: 'coin', coins: 'coin-stack', gem: gems[gi % 3], health: 'potion', ammo: 'ammo-pouch', chest: 'chest-closed', life: 'life-hat', heart: 'heart', meat: 'meat', flag: 'flag', barrel: 'barrel' };
+      return map[kind] || kind;
+    }
+    makeItemSprite(kind, x, y) {
+      const frame = this.itemFrame(kind);
+      const disp = ((window.WORLD_META && WORLD_META.itemDisplay) || {})[frame] || 42;
+      if (this.textures.exists('items') && this.textures.get('items').has(frame)) {
+        const img = this.add.image(x, y, 'items', frame).setOrigin(0.5, 1).setDepth(12);
+        const sc = disp / Math.max(img.width, img.height);
+        img.setScale(sc);
+        return img;
+      }
+      return this.add.circle(x, y - 12, 10, 0xf7c534).setDepth(12);
     }
     surf(x) { let best = 600; this.L.ground.forEach(([x0, x1, y]) => { if (x >= x0 && x <= x1) best = Math.min(best, y); }); return best; }
     segAt(x, onPlat) { if (onPlat) { const p = this.L.plats.find(([px, , w]) => x >= px && x <= px + w); if (p) return [p[0] + 15, p[0] + p[2] - 15, p[1]]; } const g = this.L.ground.find(([x0, x1]) => x >= x0 && x <= x1); return g ? [g[0] + 25, g[1] - 25, g[2]] : [x - 100, x + 100, 470]; }
@@ -203,7 +295,14 @@
       if (!initial) { this.fx.burst(x, y - 40, 0x7dffb9); e.sp.setAlpha(0); this.tweens.add({ targets: e.sp, alpha: e.c.alpha || 1, duration: 400 }); }
       return e;
     }
-    addItem(kind, x, y) { const img = this.add.image(x, y, kind).setDepth(12); if (kind === 'coin') this.tweens.add({ targets: img, scaleX: 0.25, duration: 500 + Math.random() * 200, yoyo: true, repeat: -1 }); else this.tweens.add({ targets: img, y: y - 6, duration: 800, yoyo: true, repeat: -1, ease: 'Sine.inOut' }); this.items.push({ kind, img, x, y }); return img; }
+    addItem(kind, x, y) {
+      const img = this.makeItemSprite(kind, x, y);
+      const bob = 5 + Math.random() * 3;
+      this.tweens.add({ targets: img, y: y - bob, duration: 700 + Math.random() * 200, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+      if (kind === 'coin' || kind === 'coins') this.tweens.add({ targets: img, angle: 8, duration: 900, yoyo: true, repeat: -1 });
+      this.items.push({ kind, img, x, y });
+      return img;
+    }
     maybeDrop(x, y) { const r = Math.random(); const k = r < 0.18 ? 'health' : r < 0.36 ? 'ammo' : r < 0.8 ? 'coin' : null; if (k) { const img = this.addItem(k, x, y + 10); this.tweens.add({ targets: img, y: y + 25, duration: 300 }); this.items[this.items.length - 1].y = y + 25; } }
     floatText(x, y, str, col) { const t = T(this, x, y, str, 18, col || '#ffe27a').setDepth(40); this.tweens.add({ targets: t, y: y - 40, alpha: 0, duration: 900, onComplete: () => t.destroy() }); }
     addScore(n, x, y) { this.registry.inc('score', n); if (x !== undefined) this.floatText(x, y, '+' + n); }
@@ -214,28 +313,53 @@
     }
     markSafe(x, bottom) { const g = this.L.ground.find(([x0, x1, y]) => x > x0 + 50 && x < x1 - 50 && Math.abs(bottom - y) < 6); if (g) this.lastSafe = { x, y: g[2] - 60 }; }
     spawnShot(owner, x, y, vx, vy, g, dmg, kind) {
-      const img = this.add.image(x, y, kind).setDepth(25); if (kind !== 'bullet') { img.setBlendMode(Phaser.BlendModes.ADD); img.setScale(kind === 'hex' ? 1 : 1.1); }
+      let img;
+      if ((kind === 'hex' || kind === 'ghostorb') && this.textures.exists('fx')) {
+        const key = kind === 'hex' ? 'greenorb' : 'cyanorb';
+        img = this.add.sprite(x, y, 'fx', key + '0').setDepth(25).setBlendMode(Phaser.BlendModes.ADD).setScale(0.7);
+        if (this.anims.exists(key + '-fx')) img.play(key + '-fx');
+      } else if (kind === 'wave' && this.textures.exists('fx') && this.textures.get('fx').has('shockwave0')) {
+        img = this.add.sprite(x, y, 'fx', 'shockwave0').setDepth(18).setBlendMode(Phaser.BlendModes.ADD).setScale(0.55);
+      } else {
+        img = this.add.image(x, y, kind === 'bullet' ? 'bullet' : (this.textures.exists(kind) ? kind : 'bullet')).setDepth(25);
+        if (kind !== 'bullet') { img.setBlendMode(Phaser.BlendModes.ADD); img.setScale(kind === 'hex' ? 1 : 1.1); }
+      }
       this.shots.push({ owner, img, vx, vy, g, dmg, kind, life: 3 });
     }
     heroStrike(h, swing) {
       const f = h.face, x0 = f > 0 ? h.sp.x - 5 : h.sp.x - 96, x1 = f > 0 ? h.sp.x + 96 : h.sp.x + 5, y0 = h.sp.y - 70, y1 = h.sp.y + 64;
+      if (this._slashSwing !== swing) { this._slashSwing = swing; this.fx.slash(h.sp.x, h.sp.y - 10, f); }
       const hits = (r) => r.x < x1 && r.x + r.w > x0 && r.y < y1 && r.y + r.h > y0;
       const targets = this.enemies.filter((e) => !e.dead); if (this.boss && !this.boss.dead) targets.push(this.boss);
       targets.forEach((e) => { if (e.lastSwing !== swing && hits(e.rect())) { e.lastSwing = swing; e.damage(1, h.sp.x); } });
       this.barrels.forEach((b) => { if (b.hp > 0 && b.x > x0 && b.x < x1 && b.y - 44 < y1 && b.y > y0) this.breakBarrel(b); });
     }
-    breakBarrel(b) { b.hp = 0; Snd.play('barrel'); this.fx.burst(b.x, b.y - 22, 0xc08040); this.tweens.add({ targets: b.img, alpha: 0, scaleY: 0.2, y: b.y - 5, duration: 200 }); const k = Phaser.Math.RND.pick(['health', 'ammo', 'gem', 'coin']); const img = this.addItem(k, b.x, b.y - 30); }
+    breakBarrel(b) {
+      b.hp = 0; Snd.play('barrel'); this.fx.burst(b.x, b.y - 22, 0xc08040);
+      if (this.textures.exists('items') && this.textures.get('items').has('barrel-broken')) b.img.setTexture('items', 'barrel-broken');
+      this.tweens.add({ targets: b.img, alpha: 0, y: b.y + 4, duration: 360, onComplete: () => b.img.destroy() });
+      const k = Phaser.Math.RND.pick(['health', 'ammo', 'gem', 'coin', 'coins']); this.addItem(k, b.x, b.y - 30);
+    }
     slam(x, y) {
-      Snd.play('slam'); this.cameras.main.shake(300, 0.012); this.fx.dust(x - 20, y); this.fx.dust(x + 20, y);
-      [-1, 1].forEach((d) => { const img = this.add.image(x + d * 30, y - 18, 'wave').setDepth(18).setFlipX(d < 0); this.shots.push({ owner: 'enemy', img, vx: d * 360, vy: 0, g: 0, dmg: 16, kind: 'wave', life: 1.6 }); });
+      Snd.play('slam'); this.cameras.main.shake(300, 0.012);
+      this.fx.play('shockwave', x, y - 8, { scale: 1.15, depth: 18 });
+      [-1, 1].forEach((d) => { const img = this.add.rectangle(x + d * 30, y - 8, 40, 16, 0xffffff, 0).setDepth(18); this.shots.push({ owner: 'enemy', img, vx: d * 360, vy: 0, g: 0, dmg: 16, kind: 'wave', life: 0.7 }); });
     }
     collect(it) {
-      const h = this.hero, k = it.kind; it.img.destroy(); it.dead = true;
+      const h = this.hero, k = it.kind; if (it.dead) return;
+      if (k === 'chest' && this.textures.exists('items') && this.textures.get('items').has('chest-open')) {
+        it.img.setTexture('items', 'chest-open');
+      }
+      this.fx.gold(it.x, it.y - 20);
+      it.img.destroy(); it.dead = true;
       if (k === 'coin') { this.gold++; this.addScore(10); Snd.play('coin'); }
+      else if (k === 'coins') { this.gold += 5; this.addScore(50, it.x, it.y - 20); Snd.play('coin'); }
       else if (k === 'gem') { this.gold += 10; this.addScore(100, it.x, it.y - 20); Snd.play('gem'); }
       else if (k === 'chest') { this.gold += 50; this.addScore(500, it.x, it.y - 20); Snd.play('gem'); }
-      else if (k === 'health') { h.hp = Math.min(h.maxHp, h.hp + 30); this.floatText(it.x, it.y - 20, '+30 HP', '#8f8'); Snd.play('health'); }
+      else if (k === 'health' || k === 'meat') { const n = k === 'meat' ? 40 : 30; h.hp = Math.min(h.maxHp, h.hp + n); this.floatText(it.x, it.y - 20, '+' + n + ' HP', '#8f8'); Snd.play('health'); }
       else if (k === 'ammo') { h.ammo = Math.min(15, h.ammo + 4); this.floatText(it.x, it.y - 20, '+4 shots', '#cdf'); Snd.play('health'); }
+      else if (k === 'life') { this.registry.set('lives', (this.registry.get('lives') || 3) + 1); this.floatText(it.x, it.y - 20, '+1 Life', '#ffe27a'); Snd.play('gem'); }
+      else if (k === 'heart') { this.registry.set('heart', 1); h.hp = h.maxHp; this.gold += 25; this.addScore(1000, it.x, it.y - 40); this.banner('THE HEART OF TIDES', 'The sea answers your call'); Snd.play('win'); }
     }
     update(time, dms) {
       const dt = Math.min(dms / 1000, 0.05), k = this.keys, h = this.hero;
@@ -243,7 +367,10 @@
       if (this.over) { C.left = C.right = C.jump = C.attack = C.shoot = false; }
       h.update(dt, C);
       const cam = this.cameras.main;
-      this.bg.tilePositionX = cam.scrollX * 0.15 / this.bg.tileScaleX; this.mid.tilePositionX = cam.scrollX * 0.45; this.water.tilePositionX += dt * 20;
+      this.bg.tilePositionX = cam.scrollX * 0.15 / this.bg.tileScaleX;
+      if (this.mid) this.mid.tilePositionX = cam.scrollX * 0.38;
+      if (this.nears) this.nears.forEach((n) => { n.tilePositionX = cam.scrollX * 0.72; });
+      this.water.tilePositionX += dt * 20;
       // pits
       if (!h.dead && h.sp.y > H + 40) { const hit = h.damage(20, h.sp.x); if (!h.dead) { h.sp.setPosition(this.lastSafe.x, this.lastSafe.y).setVelocity(0, 0); if (!hit) h.inv = 1; } else { h.sp.setVelocity(0, 0); h.sp.body.allowGravity = false; } }
       // checkpoint

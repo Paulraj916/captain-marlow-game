@@ -19,8 +19,15 @@
   function preload(scene) {
     CHAR_KEYS.forEach((k) => scene.load.atlas(k, 'assets/atlas/' + k + '.png', 'assets/atlas/' + k + '.json'));
     scene.load.atlas('ui', 'assets/atlas/ui.png', 'assets/atlas/ui.json');
+    scene.load.atlas('tiles', 'assets/atlas/tiles.png', 'assets/atlas/tiles.json');
+    scene.load.atlas('items', 'assets/atlas/items.png', 'assets/atlas/items.json');
+    scene.load.atlas('fx', 'assets/atlas/fx.png', 'assets/atlas/fx.json');
     Object.entries(SCREEN_KEYS).forEach(([k, p]) => scene.load.image(k, p));
     ['bg_port', 'bg_jungle', 'bg_cove', 'bg_ghost'].forEach((k) => scene.load.image(k, 'assets/' + k + '.jpg'));
+    ['port', 'jungle', 'cove', 'ghost'].forEach((th) => {
+      scene.load.image('mid_' + th, 'assets/bg/mid_' + th + '.webp');
+      scene.load.image('near_' + th, 'assets/bg/near_' + th + '.webp');
+    });
   }
 
   function makeAnims(scene) {
@@ -34,6 +41,15 @@
         for (let i = 0; i < n; i++) frames.push({ key: tex, frame: anim + i });
         scene.anims.create({ key, frames, frameRate: RATES[anim] || 10, repeat: LOOP[anim] ?? 0 });
       });
+    });
+    const FX = (window.WORLD_META && window.WORLD_META.fx) || {};
+    Object.entries(FX).forEach(([name, info]) => {
+      const key = name + '-fx';
+      if (scene.anims.exists(key)) return;
+      const n = info.n || 4, loop = (name === 'greenorb' || name === 'cyanorb');
+      const frames = [];
+      for (let i = 0; i < n; i++) frames.push({ key: 'fx', frame: name + i });
+      scene.anims.create({ key, frames, frameRate: info.rate || 16, repeat: loop ? -1 : 0 });
     });
   }
 

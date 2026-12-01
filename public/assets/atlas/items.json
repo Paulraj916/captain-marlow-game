@@ -1,0 +1,335 @@
+{
+  "frames": {
+    "coin": {
+      "frame": {
+        "x": 162,
+        "y": 2,
+        "w": 154,
+        "h": 160
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 154,
+        "h": 160
+      },
+      "sourceSize": {
+        "w": 154,
+        "h": 160
+      }
+    },
+    "coin-stack": {
+      "frame": {
+        "x": 164,
+        "y": 164,
+        "w": 160,
+        "h": 150
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 160,
+        "h": 150
+      },
+      "sourceSize": {
+        "w": 160,
+        "h": 150
+      }
+    },
+    "ruby": {
+      "frame": {
+        "x": 650,
+        "y": 164,
+        "w": 160,
+        "h": 147
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 160,
+        "h": 147
+      },
+      "sourceSize": {
+        "w": 160,
+        "h": 147
+      }
+    },
+    "emerald": {
+      "frame": {
+        "x": 488,
+        "y": 164,
+        "w": 160,
+        "h": 147
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 160,
+        "h": 147
+      },
+      "sourceSize": {
+        "w": 160,
+        "h": 147
+      }
+    },
+    "sapphire": {
+      "frame": {
+        "x": 326,
+        "y": 164,
+        "w": 160,
+        "h": 148
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 160,
+        "h": 148
+      },
+      "sourceSize": {
+        "w": 160,
+        "h": 148
+      }
+    },
+    "chest-closed": {
+      "frame": {
+        "x": 812,
+        "y": 164,
+        "w": 160,
+        "h": 146
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 160,
+        "h": 146
+      },
+      "sourceSize": {
+        "w": 160,
+        "h": 146
+      }
+    },
+    "chest-open": {
+      "frame": {
+        "x": 743,
+        "y": 2,
+        "w": 115,
+        "h": 160
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 115,
+        "h": 160
+      },
+      "sourceSize": {
+        "w": 115,
+        "h": 160
+      }
+    },
+    "potion": {
+      "frame": {
+        "x": 164,
+        "y": 322,
+        "w": 160,
+        "h": 140
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 160,
+        "h": 140
+      },
+      "sourceSize": {
+        "w": 160,
+        "h": 140
+      }
+    },
+    "meat": {
+      "frame": {
+        "x": 326,
+        "y": 322,
+        "w": 160,
+        "h": 134
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 160,
+        "h": 134
+      },
+      "sourceSize": {
+        "w": 160,
+        "h": 134
+      }
+    },
+    "ammo-pouch": {
+      "frame": {
+        "x": 2,
+        "y": 322,
+        "w": 160,
+        "h": 141
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 160,
+        "h": 141
+      },
+      "sourceSize": {
+        "w": 160,
+        "h": 141
+      }
+    },
+    "life-hat": {
+      "frame": {
+        "x": 2,
+        "y": 164,
+        "w": 160,
+        "h": 156
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 160,
+        "h": 156
+      },
+      "sourceSize": {
+        "w": 160,
+        "h": 156
+      }
+    },
+    "flag": {
+      "frame": {
+        "x": 470,
+        "y": 2,
+        "w": 138,
+        "h": 160
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 138,
+        "h": 160
+      },
+      "sourceSize": {
+        "w": 138,
+        "h": 160
+      }
+    },
+    "barrel": {
+      "frame": {
+        "x": 610,
+        "y": 2,
+        "w": 131,
+        "h": 160
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 131,
+        "h": 160
+      },
+      "sourceSize": {
+        "w": 131,
+        "h": 160
+      }
+    },
+    "barrel-broken": {
+      "frame": {
+        "x": 860,
+        "y": 2,
+        "w": 111,
+        "h": 160
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 111,
+        "h": 160
+      },
+      "sourceSize": {
+        "w": 111,
+        "h": 160
+      }
+    },
+    "heart": {
+      "frame": {
+        "x": 318,
+        "y": 2,
+        "w": 150,
+        "h": 160
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 150,
+        "h": 160
+      },
+      "sourceSize": {
+        "w": 150,
+        "h": 160
+      }
+    },
+    "item15": {
+      "frame": {
+        "x": 2,
+        "y": 2,
+        "w": 158,
+        "h": 160
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 158,
+        "h": 160
+      },
+      "sourceSize": {
+        "w": 158,
+        "h": 160
+      }
+    }
+  },
+  "meta": {
+    "app": "captain-marlow-atlas",
+    "version": "1.0",
+    "image": "items.png",
+    "format": "RGBA8888",
+    "size": {
+      "w": 1024,
+      "h": 465
+    },
+    "scale": "1"
+  }
+}
